@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COP-DANSOMAN CENTRAL</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root { --primary: #003366; --red: #cc0000; --gold: #ffcc00; --white: #ffffff; --bg: #f4f4f4; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); margin: 0; display: flex; height: 100vh; overflow: hidden; }
+
+        /* LOGIN WALL */
+        #loginWall { position: fixed; inset: 0; background: var(--primary); display: flex; align-items: center; justify-content: center; z-index: 5000; }
+        .login-box { background: var(--white); padding: 40px; border-radius: 12px; width: 350px; text-align: center; border-bottom: 8px solid var(--gold); }
+        .login-box input { width: 100%; padding: 12px; margin: 8px 0; border: 2px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .btn-login { width: 100%; padding: 12px; background: var(--red); color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+        /* SIDEBAR */
+        .sidebar { width: 260px; background: var(--primary); color: var(--white); padding: 20px; flex-shrink: 0; border-right: 4px solid var(--gold); display: flex; flex-direction: column; }
+        .nav-item { padding: 14px; cursor: pointer; border-radius: 8px; margin-bottom: 8px; font-weight: 600; transition: 0.3s; color: var(--white); font-size: 0.9rem;}
+        .nav-item:hover, .nav-item.active { background: var(--red); color: var(--gold); }
+        .role-tag { background: var(--gold); color: var(--primary); padding: 4px; border-radius: 4px; font-size: 0.75rem; text-align: center; margin-bottom: 20px; font-weight: bold; }
+
+        /* CONTENT */
+        .main { flex: 1; padding: 25px; overflow-y: auto; }
+        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; background: var(--white); padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #globalSearch { width: 350px; padding: 12px; border: 2px solid var(--primary); border-radius: 20px; outline: none; }
+
+        .card { background: var(--white); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 25px; }
+        .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; }
+        .s-card { background: var(--white); padding: 15px; border-radius: 10px; text-align: center; border-top: 4px solid var(--red); }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem;}
+        th { background: var(--primary); color: var(--gold); padding: 12px; text-align: left; }
+        td { padding: 10px; border-bottom: 1px solid #ddd; }
+        
+        .hidden { display: none !important; }
+        .btn-submit { background: var(--primary); color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;}
+        .btn-action { padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem; font-weight: bold; margin-right: 4px;}
+        .btn-edit { background: var(--gold); color: var(--primary); }
+        .btn-danger { background: var(--red); color: white; }
+    </style>
+</head>
+<body>
+
+    <div id="loginWall">
+        <div class="login-box">
+            <h2 style="color: var(--primary);">COP-DC PORTAL</h2>
+            <input type="text" id="loginUser" placeholder="Username">
+            <input type="password" id="loginPass" placeholder="Password">
+            <button class="btn-login" onclick="handleLogin()">LOGIN</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <h2 style="text-align: center; color: var(--gold);">CHURCH ADMIN</h2>
+        <div id="roleDisplay" class="role-tag">...</div>
+        
+        <div class="nav-item active" onclick="showPage('dashboard', this)">📊 Summary</div>
+        <div class="nav-item" onclick="showPage('registration', this)">👤 Add Member</div>
+        <div class="nav-item admin-only" onclick="showPage('reports', this)">📜 Reports & B-Days</div>
+        <div class="nav-item admin-only" onclick="showPage('manageUsers', this)">⚙️ Manage Users</div>
+        <div class="nav-item admin-only" onclick="showPage('history', this)">🕒 Activity Logs</div>
+        
+        <div class="nav-item" style="margin-top: auto; color: #ff9999;" onclick="location.reload()">Logout</div>
+    </div>
+
+    <div class="main">
+        <div class="top-nav">
+            <h1 id="pageTitle" style="margin:0; color: var(--primary);">Dashboard</h1>
+            <input type="text" id="globalSearch" placeholder="🔍 Search database..." onkeyup="filterDirectory()">
+        </div>
+
+        <div id="dashboardPage" class="page">
+            <div class="summary-grid">
+                <div class="s-card"><h4>Total Members</h4><div id="statTotal">0</div></div>
+                <div class="s-card"><h4>Youth</h4><div id="statYouth">0</div></div>
+                <div class="s-card"><h4>Officers</h4><div id="statOfficers">0</div></div>
+                <div class="s-card"><h4>Elders</h4><div id="statElders">0</div></div>
+            </div>
+            <div class="card">
+                <h3>Member Directory</h3>
+                <table>
+                    <thead><tr><th>Name</th><th>Category</th><th>Phone</th><th>Actions</th></tr></thead>
+                    <tbody id="directoryTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="registrationPage" class="page hidden">
+            <div class="card">
+                <h3 id="memberFormTitle">Add New Member</h3>
+                <form id="memberForm" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;">
+                    <input type="hidden" id="editMemberIdx">
+                    <input type="text" id="fn" placeholder="First Name" required>
+                    <input type="text" id="ln" placeholder="Last Name" required>
+                    <input type="tel" id="ph" placeholder="Phone (233...)" required>
+                    <input type="date" id="dob" required>
+                    <select id="gen"><option value="Male">Male</option><option value="Female">Female</option></select>
+                    <select id="cat">
+                        <option value="Youth">Youth</option>
+                        <option value="Children">Children</option>
+                        <option value="Men's Ministry">Men's Ministry</option>
+                        <option value="Women's Ministry">Women's Ministry</option>
+                        <option value="Elder">Elder</option>
+                        <option value="Deacon">Deacon</option>
+                        <option value="Deaconess">Deaconess</option>
+                    </select>
+                    <input type="text" id="addr" placeholder="Address">
+                    <input type="text" id="notes" placeholder="Additional Notes">
+                    <input type="text" id="email" placeholder="Email Address">
+                    <input type="text" id="occupation" placeholder="Occupation">
+                    <input type="text" id="marital" placeholder="Marital Status">
+                    <input type="text" id="baptized" placeholder="Baptized? (Yes/No)">
+                    <input type="text" id="membership" placeholder="Membership Type">
+                    <input type="text" id="emergency" placeholder="Emergency Contact">
+                    <input type="text" id="allergies" placeholder="Allergies/Medical">
+                    <input type="text" id="fb" placeholder="Facebook Profile">
+                    <button type="submit" id="saveMemberBtn" class="btn-submit">Save Member</button>
+                    <button type="button" onclick="resetMemberForm()" class="btn-action btn-danger">Cancel</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="manageUsersPage" class="page hidden">
+            <div class="card">
+                <h3 id="userFormTitle">Create New System User</h3>
+                <form id="userAccForm" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px;">
+                    <input type="hidden" id="editUserIdx">
+                    <input type="text" id="newUsername" placeholder="Username" required style="padding:10px;">
+                    <input type="password" id="newPassword" placeholder="Password" required style="padding:10px;">
+                    <select id="newRole" style="padding:10px;">
+                        <option value="user">Standard User</option>
+                        <option value="admin">Administrator</option>
+                    </select>
+                    <button type="submit" id="saveUserBtn" class="btn-submit">Add User</button>
+                </form>
+                <button id="cancelUserEdit" class="hidden btn-action btn-danger" onclick="resetUserForm()" style="margin-top:10px;">Cancel Edit</button>
+            </div>
+            <div class="card">
+                <h3>Active Portal Accounts</h3>
+                <table>
+                    <thead><tr><th>Username</th><th>Role</th><th>Actions</th></tr></thead>
+                    <tbody id="userTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="reportsPage" class="page hidden">
+            <div class="summary-grid">
+                <div class="card" style="grid-column: span 2;">
+                    <h3>🎂 Today's Birthdays</h3>
+                    <div id="bdayList"></div>
+                </div>
+                <div class="card" style="grid-column: span 2;">
+                    <h3>📂 Member Report</h3>
+                    <button class="btn-submit" style="background:#333" onclick="exportPDF()">Export Full PDF</button>
+                </div>
+            </div>
+            <div class="card">
+                <table id="rptTable">
+                    <thead><tr><th>Name</th><th>Year</th><th>Gender</th><th>Category</th></tr></thead>
+                    <tbody id="rptBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="historyPage" class="page hidden">
+            <div class="card">
+                <h3>Activity Logs</h3>
+                <table>
+                    <thead><tr><th>Time</th><th>User</th><th>Action</th></tr></thead>
+                    <tbody id="logTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // DATABASES
+        let members = JSON.parse(localStorage.getItem('cop_members')) || [];
+        let systemUsers = JSON.parse(localStorage.getItem('cop_users')) || [{ user: "admin", pass: "1234", role: "admin" }];
+        let logs = JSON.parse(localStorage.getItem('cop_logs')) || [];
+        let sessionUser = null;
+
+        // AUTH
+        function handleLogin() {
+            const u = document.getElementById('loginUser').value;
+            const p = document.getElementById('loginPass').value;
+            const found = systemUsers.find(x => x.user === u && x.pass === p);
+            if(found) {
+                sessionUser = found;
+                document.getElementById('loginWall').classList.add('hidden');
+                document.getElementById('roleDisplay').innerText = found.role.toUpperCase() + " ACCESS";
+                if(found.role === 'user') document.querySelectorAll('.admin-only').forEach(e => e.remove());
+                refreshAll();
+            } else { alert("Invalid login."); }
+        }
+
+        // LOGGING
+        function addLog(action) {
+            logs.unshift({ time: new Date().toLocaleString(), user: sessionUser.user, action: action });
+            localStorage.setItem('cop_logs', JSON.stringify(logs));
+        }
+
+        // MANAGE SYSTEM USERS
+        document.getElementById('userAccForm').onsubmit = (e) => {
+            e.preventDefault();
+            const idx = document.getElementById('editUserIdx').value;
+            const uData = {
+                user: document.getElementById('newUsername').value,
+                pass: document.getElementById('newPassword').value,
+                role: document.getElementById('newRole').value
+            };
+
+            if(idx === "") {
+                systemUsers.push(uData);
+                addLog(`Created user account: ${uData.user}`);
+            } else {
+                addLog(`Modified user account: ${systemUsers[idx].user} to ${uData.user}`);
+                systemUsers[idx] = uData;
+            }
+            
+            localStorage.setItem('cop_users', JSON.stringify(systemUsers));
+            resetUserForm();
+            renderUserTable();
+            renderLogs();
+        };
+
+        function editUser(i) {
+            const u = systemUsers[i];
+            document.getElementById('newUsername').value = u.user;
+            document.getElementById('newPassword').value = u.pass;
+            document.getElementById('newRole').value = u.role;
+            document.getElementById('editUserIdx').value = i;
+            
+            document.getElementById('userFormTitle').innerText = "Edit System User";
+            document.getElementById('saveUserBtn').innerText = "Update Account";
+            document.getElementById('cancelUserEdit').classList.remove('hidden');
+        }
+
+        function resetUserForm() {
+            document.getElementById('userAccForm').reset();
+            document.getElementById('editUserIdx').value = "";
+            document.getElementById('userFormTitle').innerText = "Create New System User";
+            document.getElementById('saveUserBtn').innerText = "Add User";
+            document.getElementById('cancelUserEdit').classList.add('hidden');
+        }
+
+        function deleteUser(i) {
+            if(confirm("Permanently delete this account?")) {
+                addLog(`Deleted user account: ${systemUsers[i].user}`);
+                systemUsers.splice(i, 1);
+                localStorage.setItem('cop_users', JSON.stringify(systemUsers));
+                renderUserTable();
+                renderLogs();
+            }
+        }
+
+        function renderUserTable() {
+            document.getElementById('userTableBody').innerHTML = systemUsers.map((u, i) => `
+                <tr>
+                    <td><b>${u.user}</b></td>
+                    <td>${u.role}</td>
+                    <td>
+                        <button class="btn-action btn-edit" onclick="editUser(${i})">Edit</button>
+                        <button class="btn-action btn-danger" onclick="deleteUser(${i})">Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // (MEMBER MANAGEMENT, SEARCH, AND REFRESH LOGIC - REMAINS SAME AS PREVIOUS)
+        function showPage(id, el) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(id + 'Page').classList.remove('hidden');
+            el.classList.add('active');
+            document.getElementById('pageTitle').innerText = el.innerText;
+        }
+
+        document.getElementById('memberForm').onsubmit = (e) => {
+            e.preventDefault();
+            const idx = document.getElementById('editMemberIdx').value;
+            const m = {
+                fn: document.getElementById('fn').value, ln: document.getElementById('ln').value,
+                ph: document.getElementById('ph').value, dob: document.getElementById('dob').value,
+                gen: document.getElementById('gen').value, cat: document.getElementById('cat').value
+            };
+            if(idx === "") { members.push(m); addLog(`Added member: ${m.fn} ${m.ln}`); }
+            else { members[idx] = m; addLog(`Updated member: ${m.fn} ${m.ln}`); }
+            localStorage.setItem('cop_members', JSON.stringify(members));
+            resetMemberForm(); refreshAll(); showPage('dashboard', document.querySelectorAll('.nav-item')[0]);
+        };
+
+        function editMember(i) {
+            const m = members[i];
+            document.getElementById('fn').value = m.fn; document.getElementById('ln').value = m.ln;
+            document.getElementById('ph').value = m.ph; document.getElementById('dob').value = m.dob;
+            document.getElementById('gen').value = m.gen; document.getElementById('cat').value = m.cat;
+            document.getElementById('editMemberIdx').value = i;
+            document.getElementById('memberFormTitle').innerText = "Edit Member Record";
+            showPage('registration', document.querySelectorAll('.nav-item')[1]);
+        }
+
+        function resetMemberForm() { document.getElementById('memberForm').reset(); document.getElementById('editMemberIdx').value = ""; document.getElementById('memberFormTitle').innerText = "Registration"; }
+
+        function refreshAll() { renderDirectory(); updateStats(); checkBirthdays(); renderUserTable(); renderLogs(); runReport(); }
+        
+        function renderDirectory(filter = "") {
+            document.getElementById('directoryTable').innerHTML = members.filter(m => `${m.fn} ${m.ln}`.toLowerCase().includes(filter.toLowerCase())).map((m, i) => `
+                <tr><td>${m.fn} ${m.ln}</td><td>${m.cat}</td><td>${m.ph}</td>
+                <td><button class="btn-action btn-edit" onclick="editMember(${i})">Edit</button></td></tr>
+            `).join('');
+        }
+
+        function updateStats() {
+            document.getElementById('statTotal').innerText = members.length;
+            document.getElementById('statYouth').innerText = members.filter(m => m.cat === 'Youth').length;
+            document.getElementById('statOfficers').innerText = members.filter(m => ['Deacon','Deaconess','Elder'].includes(m.cat)).length;
+            document.getElementById('statElders').innerText = members.filter(m => m.cat === 'Elder').length;
+        }
+
+        function checkBirthdays() {
+            const today = new Date().toISOString().slice(5, 10);
+            const bdays = members.filter(m => m.dob.slice(5, 10) === today);
+            document.getElementById('bdayList').innerHTML = bdays.map(m => `
+                <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                    <span>🎉 ${m.fn} ${m.ln}</span>
+                    <a href="https://wa.me/${m.ph}" target="_blank" style="color:green; font-weight:bold; text-decoration:none;">WhatsApp</a>
+                </div>
+            `).join('') || "None today.";
+        }
+
+        function renderLogs() { document.getElementById('logTableBody').innerHTML = logs.map(l => `<tr><td>${l.time}</td><td>${l.user}</td><td>${l.action}</td></tr>`).join(''); }
+        function filterDirectory() { renderDirectory(document.getElementById('globalSearch').value); }
+        function runReport() { document.getElementById('rptBody').innerHTML = members.map(m => `<tr><td>${m.fn} ${m.ln}</td><td>${m.dob.split('-')[0]}</td><td>${m.gen}</td><td>${m.cat}</td></tr>`).join(''); }
+        function exportPDF() { const { jsPDF } = window.jspdf; const doc = new jsPDF(); doc.text("COP-DC Membership", 14, 15); doc.autoTable({ html: '#rptTable', startY: 20 }); doc.save("Church_Report.pdf"); }
+    </script>
+</body>
+</html>
